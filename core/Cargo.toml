@@ -1,0 +1,12 @@
+[package]
+name = "vauban-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vauban-contract = { path = "../contract" }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+

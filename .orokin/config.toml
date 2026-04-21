@@ -1,0 +1,17 @@
+[project]
+name = "vauban"
+version = "0.1.0"
+created = "2026-04-21"
+description = "Creates, edits, transforms, visualizes, etc. diagrams using mermaid."
+
+[skins]
+cli = true
+gui = false
+server = true
+
+[ports]
+store = "filesystem"
+clock = "system"
+
+[orokin]
+spec_version = 1
