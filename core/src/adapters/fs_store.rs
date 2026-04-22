@@ -197,10 +197,8 @@ fn decode(raw: &str, fallback_id: &DiagramId) -> Result<DiagramRecord, DiagramEr
         let val = val.trim();
         match key {
             "id" => id = Some(DiagramId(val.to_string())),
-            "title" => {
-                if !val.is_empty() {
-                    title = Some(val.to_string());
-                }
+            "title" if !val.is_empty() => {
+                title = Some(val.to_string());
             }
             "version" => {
                 version = val.parse().ok();
