@@ -4,9 +4,10 @@
 //! Core implements handlers. Skins consume these types.
 
 pub mod command;
-pub mod result;
+pub mod diagram;
 pub mod error;
+pub mod result;
 
 pub use command::Command;
-pub use result::{CommandResult, Principal};
 pub use error::Error;
+pub use result::{CommandResult, Principal};

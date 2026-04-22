@@ -1,0 +1,63 @@
+{
+  "contract_ref": {
+    "sha": "bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1",
+    "version": "0.1.0"
+  },
+  "error_status_map": {
+    "Diagram.InvalidSyntax": 400,
+    "Diagram.NotFound": 404,
+    "Diagram.StoreError": 500,
+    "Internal": 500,
+    "InvalidInput": 400,
+    "NotFound": 404,
+    "Storage": 500
+  },
+  "openapi_equivalent": "0.1",
+  "routes": [
+    {
+      "description": "Viewer shell (dark mode, sidebar, mermaid.js).",
+      "method": "GET",
+      "path": "/",
+      "response_content_type": "text/html"
+    },
+    {
+      "command": "ListDiagrams",
+      "description": "Maps to Command::ListDiagrams. Returns Vec<DiagramSummary>.",
+      "method": "GET",
+      "path": "/api/diagrams",
+      "response_content_type": "application/json",
+      "response_shape_sample": [
+        {
+          "id": "abc12345",
+          "title": "flowchart",
+          "updated_at": 1700000000000,
+          "version": 1
+        }
+      ]
+    },
+    {
+      "command": "WatchDiagram { id: None }",
+      "description": "SSE stream of DiagramEvent. One event per message.",
+      "event_shape_sample_created": {
+        "at": 1700000000000,
+        "event": "created",
+        "id": "abc12345",
+        "source": "graph TD; A-->B",
+        "title": null,
+        "version": 1
+      },
+      "event_shape_sample_updated": {
+        "at": 1700000001000,
+        "event": "updated",
+        "id": "abc12345",
+        "source": "graph TD; A-->C",
+        "title": null,
+        "version": 2
+      },
+      "method": "GET",
+      "path": "/events",
+      "response_content_type": "text/event-stream"
+    }
+  ],
+  "title": "vauban-server"
+}

@@ -4,8 +4,34 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+# Contract pinned to FROZEN_CONTRACT_REF:
+#   sha=bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1 version=0.1.0
+# In-workspace path dep; workspace SHA asserts the exact freeze.
 [dependencies]
 vauban-contract = { path = "../contract" }
 vauban-core     = { path = "../core" }
 axum = "0.7"
 tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.5", features = ["trace"] }
+futures = "0.3"
+clap = { version = "4", features = ["derive", "env"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "vauban-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "gen-schema"
+path = "src/bin/gen_schema.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+tempfile = "3"
+futures = "0.3"

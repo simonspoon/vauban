@@ -4,9 +4,21 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+# Contract pinned to frozen ref:
+#   sha=bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1
+#   version=0.1.0
+#   branch=orokin/contract/diagram-live-view
+# Monorepo path resolves the sha via the current checkout; the `=0.1.0`
+# equality bound prevents drift if the workspace picks up a later version.
 [dependencies]
-vauban-contract = { path = "../contract" }
-vauban-core     = { path = "../core" }
-clap = { version = "4", features = ["derive"] }
+vauban-contract = { path = "../contract", version = "=0.1.0" }
+vauban-core     = { path = "../core",     version = "=0.1.0" }
+clap = { version = "4", features = ["derive", "env"] }
+serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+tempfile   = "3"
