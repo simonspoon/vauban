@@ -78,4 +78,3 @@ fn build_kernel(dir: &std::path::Path) -> anyhow::Result<Kernel> {
         .build()
         .map_err(|e| anyhow::anyhow!("kernel build: {e}"))
 }
-

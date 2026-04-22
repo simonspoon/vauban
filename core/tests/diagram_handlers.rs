@@ -10,9 +10,7 @@ use vauban_contract::diagram::{DiagramError, DiagramEvent, DiagramId, Timestamp}
 use vauban_contract::result::{Principal, PrincipalKind};
 use vauban_contract::{Command, Error};
 
-use vauban_core::adapters::memory::{
-    FixedClock, InMemoryDiagramStore, InMemoryEventBus, SeqIdGen,
-};
+use vauban_core::adapters::memory::{FixedClock, InMemoryDiagramStore, InMemoryEventBus, SeqIdGen};
 use vauban_core::ports::{DiagramStore, EventBus};
 use vauban_core::{Kernel, Payload};
 
@@ -168,10 +166,7 @@ fn update_happy_bumps_version_and_publishes() {
     let ev = rx.recv_timeout(Duration::from_millis(200)).unwrap();
     match ev {
         DiagramEvent::Updated {
-            id,
-            version,
-            title,
-            ..
+            id, version, title, ..
         } => {
             assert_eq!(id, c.id);
             assert_eq!(version, 2);
@@ -269,8 +264,7 @@ fn list_happy_returns_summaries() {
     )
     .unwrap();
 
-    let Payload::DiagramList(items) = k.execute(Command::ListDiagrams, principal()).unwrap()
-    else {
+    let Payload::DiagramList(items) = k.execute(Command::ListDiagrams, principal()).unwrap() else {
         panic!("wrong payload");
     };
     assert_eq!(items.len(), 2);

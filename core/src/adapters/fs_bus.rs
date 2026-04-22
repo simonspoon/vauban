@@ -81,8 +81,8 @@ impl FsWatcherBus {
         let subs = Arc::new(SubTable::default());
         let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
 
-        let mut watcher = RecommendedWatcher::new(tx, Config::default())
-            .map_err(|e| e.to_string())?;
+        let mut watcher =
+            RecommendedWatcher::new(tx, Config::default()).map_err(|e| e.to_string())?;
         watcher
             .watch(&root, RecursiveMode::NonRecursive)
             .map_err(|e| e.to_string())?;

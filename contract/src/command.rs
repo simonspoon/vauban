@@ -70,7 +70,5 @@ pub enum Command {
     ///
     /// Errors: `DiagramError::NotFound` (only when `id = Some(_)` and the
     /// target is unknown), `DiagramError::StoreError`.
-    WatchDiagram {
-        id: Option<DiagramId>,
-    },
+    WatchDiagram { id: Option<DiagramId> },
 }

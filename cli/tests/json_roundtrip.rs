@@ -57,13 +57,8 @@ fn update_json_roundtrips_through_contract_type() {
         .expect("created payload has id")
         .to_string();
 
-    let emitted: serde_json::Value = run_json(vauban(dir.path()).args([
-        "--json",
-        "update",
-        &id,
-        "--source",
-        "graph TD; A-->C",
-    ]));
+    let emitted: serde_json::Value =
+        run_json(vauban(dir.path()).args(["--json", "update", &id, "--source", "graph TD; A-->C"]));
     let typed: DiagramUpdated =
         serde_json::from_value(emitted.clone()).expect("DiagramUpdated deserializes");
     assert_eq!(typed.version, 2);
@@ -83,8 +78,7 @@ fn list_json_roundtrips_through_contract_type() {
         .assert()
         .success();
 
-    let emitted: serde_json::Value =
-        run_json(vauban(dir.path()).args(["--json", "list"]));
+    let emitted: serde_json::Value = run_json(vauban(dir.path()).args(["--json", "list"]));
     let typed: Vec<DiagramSummary> =
         serde_json::from_value(emitted.clone()).expect("Vec<DiagramSummary> deserializes");
     assert_eq!(typed.len(), 2);

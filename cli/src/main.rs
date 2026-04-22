@@ -139,8 +139,7 @@ fn resolve_source(source: Option<String>, file: Option<PathBuf>) -> Result<Strin
         return Ok(s);
     }
     if let Some(p) = file {
-        return std::fs::read_to_string(&p)
-            .with_context(|| format!("read --file {}", p.display()));
+        return std::fs::read_to_string(&p).with_context(|| format!("read --file {}", p.display()));
     }
     let stdin = io::stdin();
     if stdin.is_terminal() {

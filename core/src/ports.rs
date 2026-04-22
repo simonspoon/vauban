@@ -14,9 +14,7 @@
 use std::sync::mpsc;
 use std::time::SystemTime;
 
-use vauban_contract::diagram::{
-    DiagramError, DiagramEvent, DiagramId, DiagramSummary, Timestamp,
-};
+use vauban_contract::diagram::{DiagramError, DiagramEvent, DiagramId, DiagramSummary, Timestamp};
 
 /// Clock port. Returns current wall time. Default impl in
 /// [`crate::adapters::system::SystemClock`].

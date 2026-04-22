@@ -126,9 +126,7 @@ fn io_store(e: std::io::Error) -> DiagramError {
 fn reject_bad_title(title: Option<&str>) -> Result<(), DiagramError> {
     if let Some(t) = title {
         if t.contains('\n') || t.contains('\r') {
-            return Err(DiagramError::StoreError(
-                "title contains newline".into(),
-            ));
+            return Err(DiagramError::StoreError("title contains newline".into()));
         }
     }
     Ok(())
@@ -217,18 +215,15 @@ fn decode(raw: &str, fallback_id: &DiagramId) -> Result<DiagramRecord, DiagramEr
         }
     }
 
-    let body_start = body_start.ok_or_else(|| {
-        DiagramError::StoreError("unterminated frontmatter".into())
-    })?;
+    let body_start =
+        body_start.ok_or_else(|| DiagramError::StoreError("unterminated frontmatter".into()))?;
     let source = raw.get(body_start..).unwrap_or("").to_string();
 
     let id = id.unwrap_or_else(|| fallback_id.clone());
-    let version = version.ok_or_else(|| {
-        DiagramError::StoreError("missing version in frontmatter".into())
-    })?;
-    let created_at = created_at.ok_or_else(|| {
-        DiagramError::StoreError("missing created_at in frontmatter".into())
-    })?;
+    let version =
+        version.ok_or_else(|| DiagramError::StoreError("missing version in frontmatter".into()))?;
+    let created_at = created_at
+        .ok_or_else(|| DiagramError::StoreError("missing created_at in frontmatter".into()))?;
     let updated_at = updated_at.unwrap_or(created_at);
 
     Ok(DiagramRecord {

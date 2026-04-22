@@ -23,9 +23,7 @@ use tempfile::tempdir;
 use vauban_contract::diagram::{DiagramError, DiagramEvent, DiagramId};
 use vauban_contract::result::PrincipalKind;
 use vauban_contract::{Command, Error, Principal};
-use vauban_core::adapters::memory::{
-    FixedClock, InMemoryDiagramStore, InMemoryEventBus, SeqIdGen,
-};
+use vauban_core::adapters::memory::{FixedClock, InMemoryDiagramStore, InMemoryEventBus, SeqIdGen};
 use vauban_core::Kernel;
 
 use vauban_server::{build_router, error::status_for, AppState};
@@ -108,10 +106,7 @@ async fn list_diagrams_happy_returns_summaries_from_core() {
     let rows: Vec<serde_json::Value> = res.json().await.unwrap();
     assert_eq!(rows.len(), 2);
     // Contract serde: DiagramId is transparent string; title optional.
-    let ids: Vec<&str> = rows
-        .iter()
-        .map(|r| r["id"].as_str().unwrap())
-        .collect();
+    let ids: Vec<&str> = rows.iter().map(|r| r["id"].as_str().unwrap()).collect();
     assert!(ids.iter().any(|i| !i.is_empty()));
 }
 
@@ -171,11 +166,8 @@ async fn sse_events_deliver_updates_within_one_second() {
     let mut buf = String::new();
     let mut observed: Option<DiagramEvent> = None;
     while tokio::time::Instant::now() < deadline {
-        let chunk = tokio::time::timeout(
-            deadline - tokio::time::Instant::now(),
-            stream.next(),
-        )
-        .await;
+        let chunk =
+            tokio::time::timeout(deadline - tokio::time::Instant::now(), stream.next()).await;
         let Ok(Some(Ok(bytes))) = chunk else { break };
         buf.push_str(&String::from_utf8_lossy(&bytes));
         // SSE frames separated by blank line; data: line carries the json.
@@ -183,9 +175,7 @@ async fn sse_events_deliver_updates_within_one_second() {
             for line in frame.lines() {
                 if let Some(payload) = line.strip_prefix("data:") {
                     let payload = payload.trim_start();
-                    if let Ok(ev) =
-                        serde_json::from_str::<DiagramEvent>(payload)
-                    {
+                    if let Ok(ev) = serde_json::from_str::<DiagramEvent>(payload) {
                         observed = Some(ev);
                     }
                 }

@@ -7,9 +7,7 @@
 
 use serde_json::{json, Value};
 
-use vauban_contract::diagram::{
-    DiagramEvent, DiagramId, DiagramSummary, Timestamp,
-};
+use vauban_contract::diagram::{DiagramEvent, DiagramId, DiagramSummary, Timestamp};
 
 /// Build the full schema JSON value.
 pub fn build_schema() -> Value {
