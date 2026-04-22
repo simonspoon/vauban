@@ -2,3 +2,14 @@
 *.db
 *.db-journal
 .DS_Store
+
+# Task tracking (private worktree state)
+.limbo/
+
+# Runtime diagram storage (user data)
+.vauban/
+
+# Local editor/tool state
+.vscode/
+.idea/
+*.swp

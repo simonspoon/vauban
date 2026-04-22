@@ -3,6 +3,11 @@ name = "vauban"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+description = "CLI for creating, updating, and listing mermaid diagrams; companion to vauban-server."
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
 
 # Contract pinned to frozen ref:
 #   sha=bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1

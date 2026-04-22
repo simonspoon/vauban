@@ -11,7 +11,13 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-authors = []
+authors = ["Simon Spoon <simon@sjspoon.com>"]
+description = "Create, edit, transform, and visualize mermaid diagrams from the CLI with a live dark-mode web viewer."
+repository = "https://github.com/simonspoon/vauban"
+homepage = "https://github.com/simonspoon/vauban"
+readme = "README.md"
+keywords = ["mermaid", "diagram", "cli", "visualization", "sse"]
+categories = ["command-line-utilities", "visualization"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

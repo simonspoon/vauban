@@ -3,6 +3,11 @@ name = "vauban-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+description = "Core handlers, ports, and filesystem adapters for the vauban mermaid diagram toolkit."
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
 
 [dependencies]
 vauban-contract = { path = "../contract" }

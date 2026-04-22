@@ -3,6 +3,11 @@ name = "vauban-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+description = "HTTP server for vauban: dark-mode mermaid diagram viewer with SSE live-reload."
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
 
 # Contract pinned to FROZEN_CONTRACT_REF:
 #   sha=bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1 version=0.1.0
