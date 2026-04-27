@@ -1,2 +1,2 @@
-pub mod diagram;
+pub mod canvas;
 pub mod ping;

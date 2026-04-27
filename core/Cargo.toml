@@ -4,17 +4,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Core handlers, ports, and filesystem adapters for the vauban mermaid diagram toolkit."
+description = "Core handlers, ports, and filesystem adapters for the vauban canvas toolkit."
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true
 
 [dependencies]
+# Provisional contract pin (PR #1, branch contract/canvas-pivot).
+# SHA: 6c069cad4c75882ee75d2cfa4c64edfedfff89e8
+# Workspace path dep is the source of truth at FREEZE time; the SHA is
+# recorded here for the human gate.
 vauban-contract = { path = "../contract" }
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
-notify = "6"
 
 [dev-dependencies]
 tempfile = "3"

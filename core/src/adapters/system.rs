@@ -1,37 +1,16 @@
-//! System adapters. Production defaults for [`Clock`] and [`IdGen`].
+//! System adapters. Production defaults for [`IdGen`].
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use vauban_contract::diagram::DiagramId;
+use vauban_contract::canvas::ItemId;
 
-use crate::ports::{Clock, IdGen};
-
-/// Wall-clock [`Clock`] backed by `SystemTime::now`.
-pub struct SystemClock;
-
-impl SystemClock {
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-impl Default for SystemClock {
-    fn default() -> Self {
-        Self
-    }
-}
-
-impl Clock for SystemClock {
-    fn now(&self) -> SystemTime {
-        SystemTime::now()
-    }
-}
+use crate::ports::IdGen;
 
 /// Base36 8-char slug [`IdGen`]. Seed = epoch millis. Subsequent ids
 /// increment an atomic counter and re-encode, guaranteeing uniqueness
-/// within one process. Collision across independent processes is
-/// tolerated — the store `create` call returns `StoreError` on dup.
+/// within one process. Collisions across independent processes are
+/// detected by the canvas store on write (id-already-present).
 pub struct Base36IdGen {
     counter: AtomicU64,
 }
@@ -55,15 +34,15 @@ impl Default for Base36IdGen {
 }
 
 impl IdGen for Base36IdGen {
-    fn next_id(&self) -> DiagramId {
+    fn next_id(&self) -> ItemId {
         let n = self.counter.fetch_add(1, Ordering::SeqCst);
-        DiagramId(to_base36(n, 8))
+        to_base36(n, 8)
     }
 }
 
 /// Encode `n` as base36, zero-padded (from the right) to `width` chars.
 /// If `n` exceeds the width, the least-significant digits win — this is
-/// fine for id purposes, collision is handled at the store layer.
+/// fine for id purposes; collision is handled at the store layer.
 fn to_base36(mut n: u64, width: usize) -> String {
     const ALPHABET: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut buf = [b'0'; 32];
@@ -117,6 +96,6 @@ mod tests {
         let a = g.next_id();
         let b = g.next_id();
         assert_ne!(a, b);
-        assert_eq!(a.as_str().len(), 8);
+        assert_eq!(a.len(), 8);
     }
 }

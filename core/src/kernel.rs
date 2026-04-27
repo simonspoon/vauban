@@ -5,15 +5,15 @@
 //! ```
 //! use std::sync::Arc;
 //! use vauban_core::adapters::memory::{
-//!     FixedClock, InMemoryDiagramStore, InMemoryEventBus, SeqIdGen,
+//!     InMemoryCanvasStore, InMemoryEventBus, NoopServer, SeqIdGen,
 //! };
 //! use vauban_core::Kernel;
 //!
 //! let kernel = Kernel::builder()
-//!     .store(Arc::new(InMemoryDiagramStore::new()))
+//!     .store(Arc::new(InMemoryCanvasStore::new()))
 //!     .bus(Arc::new(InMemoryEventBus::new()))
-//!     .clock(Arc::new(FixedClock::epoch()))
 //!     .id_gen(Arc::new(SeqIdGen::new()))
+//!     .server(Arc::new(NoopServer::new("http://127.0.0.1:0")))
 //!     .build()
 //!     .expect("all ports supplied");
 //! let _ = kernel;
@@ -22,20 +22,20 @@
 use std::sync::mpsc;
 use std::sync::Arc;
 
-use vauban_contract::diagram::{DiagramEvent, DiagramId};
+use vauban_contract::canvas::WatchEvent;
 use vauban_contract::{Command, Error, Principal};
 
 use crate::handlers;
-use crate::ports::{Clock, DiagramStore, EventBus, IdGen};
+use crate::ports::{CanvasStore, EventBus, IdGen, Server};
 use crate::Payload;
 
 /// Ports in one place. Clone is cheap (Arc bumps).
 #[derive(Clone)]
 pub struct Kernel {
-    pub store: Arc<dyn DiagramStore>,
+    pub store: Arc<dyn CanvasStore>,
     pub bus: Arc<dyn EventBus>,
-    pub clock: Arc<dyn Clock>,
     pub id_gen: Arc<dyn IdGen>,
+    pub server: Arc<dyn Server>,
 }
 
 impl Kernel {
@@ -44,50 +44,61 @@ impl Kernel {
     }
 
     /// Dispatch a Command that fits the request/response shape.
-    /// `Command::WatchDiagram` is rejected here — route via
+    /// `Command::WatchCanvas` is rejected here — route via
     /// [`Kernel::subscribe`] instead.
     pub fn execute(&self, cmd: Command, principal: Principal) -> Result<Payload, Error> {
         match cmd {
             Command::Ping => handlers::ping::handle(principal).map(Payload::Ping),
-            Command::CreateDiagram { source, title } => {
-                handlers::diagram::create(self, principal, source, title)
-                    .map(Payload::DiagramCreated)
+            Command::GetCanvas { canvas_path } => {
+                handlers::canvas::get(self, principal, canvas_path).map(Payload::CanvasState)
             }
-            Command::UpdateDiagram { id, source, title } => {
-                handlers::diagram::update(self, principal, id, source, title)
-                    .map(Payload::DiagramUpdated)
+            Command::EmitCanvas {
+                canvas_path,
+                snapshot,
+            } => handlers::canvas::emit(self, principal, canvas_path, snapshot)
+                .map(Payload::EmitOutcome),
+            Command::Annotate {
+                canvas_path,
+                target_id,
+                text,
+                anchor,
+            } => handlers::canvas::annotate(self, principal, canvas_path, target_id, text, anchor)
+                .map(Payload::AnnotationCreated),
+            Command::ServeCanvas { canvas_path, port } => {
+                handlers::canvas::serve(self, principal, canvas_path, port)
+                    .map(Payload::ServeStarted)
             }
-            Command::ListDiagrams => {
-                handlers::diagram::list(self, principal).map(Payload::DiagramList)
+            Command::ApplyUserEdit { canvas_path, edit } => {
+                handlers::canvas::apply(self, principal, canvas_path, edit).map(Payload::ApplyOk)
             }
-            Command::WatchDiagram { .. } => Err(Error::InvalidInput(
-                "WatchDiagram is a subscribe shape; use Kernel::subscribe".into(),
+            Command::WatchCanvas { .. } => Err(Error::InvalidInput(
+                "WatchCanvas is a subscribe shape; use Kernel::subscribe".into(),
             )),
         }
     }
 
-    /// Subscribe to diagram events. `filter = Some(id)` only delivers
-    /// events for that diagram. `filter = None` delivers all events.
+    /// Subscribe to canvas events for `path`. First event delivered is
+    /// `WatchEvent::Snapshot`; subsequent events come from the bus.
     pub fn subscribe(
         &self,
-        filter: Option<DiagramId>,
+        path: String,
         principal: Principal,
-    ) -> Result<mpsc::Receiver<DiagramEvent>, Error> {
-        handlers::diagram::watch(self, principal, filter)
+    ) -> Result<mpsc::Receiver<WatchEvent>, Error> {
+        handlers::canvas::watch(self, principal, path)
     }
 }
 
 /// Builder for [`Kernel`]. Fails if any port is missing.
 #[derive(Default)]
 pub struct KernelBuilder {
-    store: Option<Arc<dyn DiagramStore>>,
+    store: Option<Arc<dyn CanvasStore>>,
     bus: Option<Arc<dyn EventBus>>,
-    clock: Option<Arc<dyn Clock>>,
     id_gen: Option<Arc<dyn IdGen>>,
+    server: Option<Arc<dyn Server>>,
 }
 
 impl KernelBuilder {
-    pub fn store(mut self, s: Arc<dyn DiagramStore>) -> Self {
+    pub fn store(mut self, s: Arc<dyn CanvasStore>) -> Self {
         self.store = Some(s);
         self
     }
@@ -95,20 +106,20 @@ impl KernelBuilder {
         self.bus = Some(b);
         self
     }
-    pub fn clock(mut self, c: Arc<dyn Clock>) -> Self {
-        self.clock = Some(c);
-        self
-    }
     pub fn id_gen(mut self, g: Arc<dyn IdGen>) -> Self {
         self.id_gen = Some(g);
+        self
+    }
+    pub fn server(mut self, srv: Arc<dyn Server>) -> Self {
+        self.server = Some(srv);
         self
     }
     pub fn build(self) -> Result<Kernel, &'static str> {
         Ok(Kernel {
             store: self.store.ok_or("store port missing")?,
             bus: self.bus.ok_or("bus port missing")?,
-            clock: self.clock.ok_or("clock port missing")?,
             id_gen: self.id_gen.ok_or("id_gen port missing")?,
+            server: self.server.ok_or("server port missing")?,
         })
     }
 }
