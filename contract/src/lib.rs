@@ -3,8 +3,8 @@
 //! This is the Orokin contract. Command, Result, Error variants live here.
 //! Core implements handlers. Skins consume these types.
 
+pub mod canvas;
 pub mod command;
-pub mod diagram;
 pub mod error;
 pub mod result;
 

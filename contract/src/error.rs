@@ -1,19 +1,19 @@
 //! Error variants. Exhaustive. Every failure path maps to one.
 //!
-//! Feature-specific error types (e.g. [`crate::diagram::DiagramError`]) wrap
+//! Feature-specific error types (e.g. [`crate::canvas::CanvasError`]) wrap
 //! into this top-level enum via `#[from]` so core handlers can use `?`.
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::diagram::DiagramError;
+use crate::canvas::CanvasError;
 
 /// Top-level Error returned by `core::execute`.
 ///
 /// ```
-/// use vauban_contract::{Error, diagram::DiagramError};
-/// let e: Error = DiagramError::InvalidSyntax("bad token".into()).into();
-/// assert!(matches!(e, Error::Diagram(DiagramError::InvalidSyntax(_))));
+/// use vauban_contract::{Error, canvas::CanvasError};
+/// let e: Error = CanvasError::NotFound("doc.canvas.json".into()).into();
+/// assert!(matches!(e, Error::Canvas(CanvasError::NotFound(_))));
 /// ```
 #[derive(Debug, Error, Clone, Serialize, Deserialize)]
 pub enum Error {
@@ -29,7 +29,7 @@ pub enum Error {
     #[error("internal: {0}")]
     Internal(String),
 
-    /// Diagram feature error. Converts via `#[from]`.
-    #[error("diagram: {0}")]
-    Diagram(#[from] DiagramError),
+    /// Canvas feature error. Converts via `#[from]`.
+    #[error("canvas: {0}")]
+    Canvas(#[from] CanvasError),
 }
