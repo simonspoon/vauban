@@ -109,3 +109,12 @@ cargo test --workspace
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+### Third-party engines
+
+The viewer skin embeds [tldraw](https://tldraw.dev) as the canvas
+engine (per SPEC §Design). tldraw ships under a SaaS license that
+requires a "Made with tldraw" attribution when used outside paid
+plans. vauban v1 declines a paid plan; the attribution is carried
+in the viewer's About panel and in this README. If you fork or
+redistribute the viewer, keep the attribution visible.
