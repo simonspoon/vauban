@@ -4,7 +4,7 @@
 //! auth middleware; every request gets a default anonymous Principal. This
 //! mirrors the cli skin, which also constructs its Principal inline rather
 //! than via a dedicated port. If auth lands later, swap this helper for a
-//! proper Principal port + middleware per protocol §2.e rule 4.
+//! proper Principal port + middleware per protocol §2.e rule 5.
 //!
 //! Transport only — no logic beyond Principal construction.
 

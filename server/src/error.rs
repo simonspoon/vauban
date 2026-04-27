@@ -6,7 +6,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use vauban_contract::diagram::DiagramError;
+use vauban_contract::canvas::CanvasError;
 use vauban_contract::Error;
 
 /// Wrap a contract [`Error`] for use as an axum response.
@@ -21,17 +21,19 @@ impl From<Error> for ApiError {
 /// Map contract errors to HTTP status codes.
 ///
 /// Kept next to the wrapper so drift is visible in one place. Variant
-/// coverage: every [`Error`] variant + every [`DiagramError`] variant.
+/// coverage: every [`Error`] variant + every [`CanvasError`] variant.
 pub fn status_for(err: &Error) -> StatusCode {
     match err {
         Error::NotFound(_) => StatusCode::NOT_FOUND,
         Error::InvalidInput(_) => StatusCode::BAD_REQUEST,
         Error::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
         Error::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        Error::Diagram(d) => match d {
-            DiagramError::NotFound(_) => StatusCode::NOT_FOUND,
-            DiagramError::InvalidSyntax(_) => StatusCode::BAD_REQUEST,
-            DiagramError::StoreError(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        Error::Canvas(c) => match c {
+            CanvasError::NotFound(_) => StatusCode::NOT_FOUND,
+            CanvasError::TargetNotFound(_) => StatusCode::NOT_FOUND,
+            CanvasError::SchemaMismatch { .. } => StatusCode::CONFLICT,
+            CanvasError::ValidationFailed(_) => StatusCode::BAD_REQUEST,
+            CanvasError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
         },
     }
 }

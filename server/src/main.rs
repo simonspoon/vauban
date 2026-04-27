@@ -4,32 +4,27 @@
 //! Transport only. No business logic in this file.
 
 use std::net::{IpAddr, SocketAddr};
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser;
-use vauban_core::adapters::fs_bus::FsWatcherBus;
-use vauban_core::adapters::fs_store::FsDiagramStore;
-use vauban_core::adapters::system::{Base36IdGen, SystemClock};
-use vauban_core::ports::EventBus;
+use vauban_core::adapters::fs::FsCanvasStore;
+use vauban_core::adapters::memory::InMemoryEventBus;
+use vauban_core::adapters::system::Base36IdGen;
 use vauban_core::Kernel;
 
+use vauban_server::server_adapter::SelfBoundServer;
 use vauban_server::{build_router, AppState};
 
-/// vauban-server — live mermaid diagram viewer (http + SSE).
+/// vauban-server — bidirectional thinking canvas (http + SSE).
 #[derive(Parser, Debug)]
 #[command(name = "vauban-server", version, about)]
 struct Args {
-    /// Storage root for diagrams. Created on first use.
-    #[arg(long, env = "VAUBAN_DIR", default_value = ".vauban/diagrams")]
-    dir: PathBuf,
-
-    /// TCP port to bind.
+    /// TCP port to bind. SPEC: viewer binds 127.0.0.1 only.
     #[arg(long, default_value_t = 8080)]
     port: u16,
 
-    /// Bind address. Default localhost-only.
+    /// Bind address. Default localhost-only per SPEC.
     #[arg(long, default_value = "127.0.0.1")]
     host: IpAddr,
 }
@@ -47,10 +42,10 @@ async fn main() -> ExitCode {
 }
 
 async fn run(args: Args) -> anyhow::Result<()> {
-    let kernel = build_kernel(&args.dir)?;
-    let router = build_router(AppState::new(kernel));
-
     let addr = SocketAddr::new(args.host, args.port);
+
+    // Bind first so ServeCanvas can report the real URL via the
+    // SelfBoundServer adapter.
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(l) => l,
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
@@ -58,23 +53,23 @@ async fn run(args: Args) -> anyhow::Result<()> {
         }
         Err(e) => return Err(e.into()),
     };
+    let bound = listener.local_addr().unwrap_or(addr);
+    let url = format!("http://{}", bound);
 
-    eprintln!("serving http://{}", addr);
+    let kernel = build_kernel(&url)?;
+    let router = build_router(AppState::new(kernel));
+
+    eprintln!("serving {}", url);
     axum::serve(listener, router).await?;
     Ok(())
 }
 
-fn build_kernel(dir: &std::path::Path) -> anyhow::Result<Kernel> {
-    let store = Arc::new(FsDiagramStore::new(dir));
-    let bus: Arc<dyn EventBus> = match FsWatcherBus::new(dir) {
-        Ok(b) => Arc::new(b),
-        Err(_) => Arc::new(FsWatcherBus::in_process_only()),
-    };
+fn build_kernel(self_url: &str) -> anyhow::Result<Kernel> {
     Kernel::builder()
-        .store(store)
-        .bus(bus)
-        .clock(Arc::new(SystemClock::new()))
+        .store(Arc::new(FsCanvasStore::new()))
+        .bus(Arc::new(InMemoryEventBus::new()))
         .id_gen(Arc::new(Base36IdGen::new()))
+        .server(Arc::new(SelfBoundServer::new(self_url)))
         .build()
         .map_err(|e| anyhow::anyhow!("kernel build: {e}"))
 }

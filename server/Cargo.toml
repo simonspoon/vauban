@@ -4,17 +4,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "HTTP server for vauban: dark-mode mermaid diagram viewer with SSE live-reload."
+description = "HTTP server for vauban: bidirectional thinking canvas (agent ↔ user) with SSE live updates."
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true
 
 # Contract pinned to FROZEN_CONTRACT_REF:
-#   sha=bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1 version=0.1.0
-# In-workspace path dep; workspace SHA asserts the exact freeze.
+#   sha=6c069cad4c75882ee75d2cfa4c64edfedfff89e8
+#   version=0.1.0
+#   branch=main (canvas pivot — provisional contract merged on main)
+# Monorepo path resolves the sha via the current checkout; the `=0.1.0`
+# equality bound prevents drift if the workspace picks up a later version.
 [dependencies]
-vauban-contract = { path = "../contract" }
-vauban-core     = { path = "../core" }
+vauban-contract = { path = "../contract", version = "=0.1.0" }
+vauban-core     = { path = "../core",     version = "=0.1.0" }
 axum = "0.7"
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
