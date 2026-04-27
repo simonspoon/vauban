@@ -8,136 +8,196 @@ use assert_cmd::Command;
 use predicates::prelude::*;
 use tempfile::tempdir;
 
-fn vauban(dir: &std::path::Path) -> Command {
-    let mut c = Command::cargo_bin("vauban").unwrap();
-    c.arg("--dir").arg(dir);
-    c
+fn vauban() -> Command {
+    Command::cargo_bin("vauban").unwrap()
+}
+
+fn canvas_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    dir.join(format!("{name}.canvas.json"))
 }
 
 #[test]
-fn help_lists_new_subcommands() {
-    let mut c = Command::cargo_bin("vauban").unwrap();
-    c.arg("--help")
+fn help_lists_canvas_subcommands() {
+    vauban()
+        .arg("--help")
         .assert()
         .success()
-        .stdout(predicate::str::contains("create"))
-        .stdout(predicate::str::contains("update"))
-        .stdout(predicate::str::contains("list"));
+        .stdout(predicate::str::contains("ping"))
+        .stdout(predicate::str::contains("get"))
+        .stdout(predicate::str::contains("emit"))
+        .stdout(predicate::str::contains("annotate"));
 }
 
 #[test]
-fn create_subcmd_help_shows_source_flags() {
-    let mut c = Command::cargo_bin("vauban").unwrap();
-    c.args(["create", "--help"])
+fn emit_subcmd_help_shows_input_flags() {
+    vauban()
+        .args(["emit", "--help"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("--source"))
-        .stdout(predicate::str::contains("--file"))
-        .stdout(predicate::str::contains("--title"));
+        .stdout(predicate::str::contains("--snapshot"))
+        .stdout(predicate::str::contains("--file"));
 }
 
 #[test]
-fn create_prints_id_on_success() {
+fn annotate_subcmd_help_shows_target_and_text() {
+    vauban()
+        .args(["annotate", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("--target"))
+        .stdout(predicate::str::contains("--text"));
+}
+
+#[test]
+fn ping_prints_pong() {
+    vauban()
+        .arg("ping")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("pong"));
+}
+
+#[test]
+fn emit_creates_canvas_and_prints_summary() {
     let dir = tempdir().unwrap();
-    let out = vauban(dir.path())
-        .args(["create", "--source", "graph TD; A-->B"])
+    let p = canvas_path(dir.path(), "doc");
+    let snap = r#"{"items":[{"kind":"node","id":"n1","label":"x"}]}"#;
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .args(["--snapshot", snap])
         .assert()
         .success()
-        .get_output()
-        .stdout
-        .clone();
-    let id = String::from_utf8(out).unwrap();
-    let id = id.trim();
-    assert_eq!(id.len(), 8, "expected 8-char base36 slug, got {id:?}");
-    assert!(id.chars().all(|c| c.is_ascii_alphanumeric()));
+        .stdout(predicate::str::contains("applied: 1"))
+        .stdout(predicate::str::contains("n1"));
+    assert!(p.exists(), "canvas file should be written");
 }
 
 #[test]
-fn create_requires_source() {
+fn emit_reads_snapshot_from_file() {
     let dir = tempdir().unwrap();
-    // No --source, no --file, no piped stdin → usage error, exit 1.
-    let mut c = vauban(dir.path());
-    c.arg("create")
-        .write_stdin("") // empty pipe still counts as not-a-tty? defensive: see below.
+    let p = canvas_path(dir.path(), "doc");
+    let src = dir.path().join("snap.json");
+    std::fs::write(
+        &src,
+        br#"{"items":[{"kind":"node","id":"n1","label":"y"}]}"#,
+    )
+    .unwrap();
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .arg("--file")
+        .arg(&src)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("applied: 1"));
+}
+
+#[test]
+fn emit_reads_snapshot_from_stdin() {
+    let dir = tempdir().unwrap();
+    let p = canvas_path(dir.path(), "doc");
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .write_stdin(r#"{"items":[{"kind":"node","id":"n1","label":"z"}]}"#)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("applied: 1"));
+}
+
+#[test]
+fn emit_requires_snapshot_input() {
+    let dir = tempdir().unwrap();
+    let p = canvas_path(dir.path(), "doc");
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .write_stdin("") // empty pipe: stdin still treated as not-a-tty
         .assert()
         .failure();
 }
 
 #[test]
-fn create_from_file_works() {
+fn get_prints_state_summary() {
     let dir = tempdir().unwrap();
-    let src = dir.path().join("source.mmd");
-    std::fs::write(&src, b"graph TD; A-->C").unwrap();
-    vauban(dir.path())
-        .args(["create", "--file"])
-        .arg(&src)
+    let p = canvas_path(dir.path(), "doc");
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .args([
+            "--snapshot",
+            r#"{"items":[{"kind":"node","id":"n1","label":"x"}]}"#,
+        ])
         .assert()
         .success();
+
+    vauban()
+        .arg("get")
+        .arg(&p)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("1 items"))
+        .stdout(predicate::str::contains("node"))
+        .stdout(predicate::str::contains("n1"));
 }
 
 #[test]
-fn create_from_stdin_works() {
+fn get_unknown_path_errors() {
     let dir = tempdir().unwrap();
-    vauban(dir.path())
-        .arg("create")
-        .write_stdin("graph TD; A-->D")
+    let p = canvas_path(dir.path(), "ghost");
+    vauban()
+        .arg("get")
+        .arg(&p)
         .assert()
-        .success();
+        .failure()
+        .stderr(predicate::str::contains("not found"));
 }
 
 #[test]
-fn update_bumps_version() {
+fn annotate_attaches_to_existing_target() {
     let dir = tempdir().unwrap();
-    let out = vauban(dir.path())
-        .args(["create", "--source", "graph TD; A-->B"])
+    let p = canvas_path(dir.path(), "doc");
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .args([
+            "--snapshot",
+            r#"{"items":[{"kind":"node","id":"n1","label":"x"}]}"#,
+        ])
+        .assert()
+        .success();
+
+    let out = vauban()
+        .arg("annotate")
+        .arg(&p)
+        .args(["--target", "n1", "--text", "needs review"])
         .assert()
         .success()
         .get_output()
         .stdout
         .clone();
     let id = String::from_utf8(out).unwrap().trim().to_string();
-
-    vauban(dir.path())
-        .args(["update", &id, "--source", "graph TD; A-->C"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(&id))
-        .stdout(predicate::str::contains("v2"));
+    assert!(!id.is_empty(), "annotate should print the new id");
 }
 
 #[test]
-fn update_unknown_id_errors() {
+fn annotate_missing_target_errors() {
     let dir = tempdir().unwrap();
-    vauban(dir.path())
-        .args(["update", "nosuch00", "--source", "graph TD;"])
-        .assert()
-        .failure()
-        .stderr(predicate::str::contains("not found").or(predicate::str::contains("diagram")));
-}
-
-#[test]
-fn list_empty_prints_hint() {
-    let dir = tempdir().unwrap();
-    vauban(dir.path())
-        .arg("list")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("(no diagrams)"));
-}
-
-#[test]
-fn list_shows_header_and_rows() {
-    let dir = tempdir().unwrap();
-    vauban(dir.path())
-        .args(["create", "--source", "graph TD; A-->B", "--title", "flow"])
+    let p = canvas_path(dir.path(), "doc");
+    // Empty canvas, then annotate a missing target.
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .args(["--snapshot", r#"{"items":[]}"#])
         .assert()
         .success();
-    vauban(dir.path())
-        .arg("list")
+
+    vauban()
+        .arg("annotate")
+        .arg(&p)
+        .args(["--target", "nope", "--text", "x"])
         .assert()
-        .success()
-        .stdout(predicate::str::contains("ID"))
-        .stdout(predicate::str::contains("TITLE"))
-        .stdout(predicate::str::contains("VERSION"))
-        .stdout(predicate::str::contains("flow"));
+        .failure()
+        .stderr(predicate::str::contains("target not found"));
 }

@@ -10,9 +10,9 @@ homepage.workspace = true
 readme.workspace = true
 
 # Contract pinned to frozen ref:
-#   sha=bb9919d0dee8f0b9ebd161d930e9cec60f52f2b1
+#   sha=6c069cad4c75882ee75d2cfa4c64edfedfff89e8
 #   version=0.1.0
-#   branch=orokin/contract/diagram-live-view
+#   branch=main (canvas pivot — provisional contract merged on main)
 # Monorepo path resolves the sha via the current checkout; the `=0.1.0`
 # equality bound prevents drift if the workspace picks up a later version.
 [dependencies]

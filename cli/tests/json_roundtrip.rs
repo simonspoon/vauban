@@ -11,12 +11,15 @@
 use assert_cmd::Command;
 use tempfile::tempdir;
 
-use vauban_contract::diagram::{DiagramCreated, DiagramSummary, DiagramUpdated};
+use vauban_contract::canvas::{AnnotationCreated, CanvasState, EmitOutcome};
+use vauban_contract::result::PingResult;
 
-fn vauban(dir: &std::path::Path) -> Command {
-    let mut c = Command::cargo_bin("vauban").unwrap();
-    c.arg("--dir").arg(dir);
-    c
+fn vauban() -> Command {
+    Command::cargo_bin("vauban").unwrap()
+}
+
+fn canvas_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    dir.join(format!("{name}.canvas.json"))
 }
 
 fn run_json(cmd: &mut Command) -> serde_json::Value {
@@ -26,62 +29,83 @@ fn run_json(cmd: &mut Command) -> serde_json::Value {
 }
 
 #[test]
-fn create_json_roundtrips_through_contract_type() {
+fn ping_json_roundtrips_through_contract_type() {
+    let emitted: serde_json::Value = run_json(vauban().args(["--json", "ping"]));
+    let typed: PingResult =
+        serde_json::from_value(emitted.clone()).expect("PingResult deserializes");
+    assert!(!typed.pong.is_empty());
+    let reemitted = serde_json::to_value(&typed).unwrap();
+    assert_eq!(reemitted, emitted, "ping json drifted from contract");
+}
+
+#[test]
+fn emit_json_roundtrips_through_contract_type() {
     let dir = tempdir().unwrap();
-    let emitted: serde_json::Value = run_json(vauban(dir.path()).args([
-        "--json",
-        "create",
-        "--source",
-        "graph TD; A-->B",
-        "--title",
-        "flow",
-    ]));
-    let typed: DiagramCreated = serde_json::from_value(emitted.clone())
-        .expect("DiagramCreated deserializes from stdout JSON");
-    assert_eq!(typed.id.as_str().len(), 8);
+    let p = canvas_path(dir.path(), "doc");
+    let snap = r#"{"items":[{"kind":"node","id":"n1","label":"x"}]}"#;
+
+    let emitted: serde_json::Value = run_json(
+        vauban()
+            .args(["--json", "emit"])
+            .arg(&p)
+            .args(["--snapshot", snap]),
+    );
+    let typed: EmitOutcome =
+        serde_json::from_value(emitted.clone()).expect("EmitOutcome deserializes from stdout JSON");
+    assert_eq!(typed.applied, vec!["n1".to_string()]);
     let reemitted = serde_json::to_value(&typed).unwrap();
     assert_eq!(
         reemitted, emitted,
-        "round-trip mismatch — CLI drifted from contract"
+        "emit round-trip mismatch — CLI drifted from contract"
     );
 }
 
 #[test]
-fn update_json_roundtrips_through_contract_type() {
+fn get_json_roundtrips_through_contract_type() {
     let dir = tempdir().unwrap();
-    let created: serde_json::Value =
-        run_json(vauban(dir.path()).args(["--json", "create", "--source", "graph TD; A-->B"]));
-    let id = created
-        .get("id")
-        .and_then(|v| v.as_str())
-        .expect("created payload has id")
-        .to_string();
+    let p = canvas_path(dir.path(), "doc");
+    // Seed the canvas via emit.
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .args([
+            "--snapshot",
+            r#"{"items":[{"kind":"node","id":"n1","label":"x"}]}"#,
+        ])
+        .assert()
+        .success();
 
-    let emitted: serde_json::Value =
-        run_json(vauban(dir.path()).args(["--json", "update", &id, "--source", "graph TD; A-->C"]));
-    let typed: DiagramUpdated =
-        serde_json::from_value(emitted.clone()).expect("DiagramUpdated deserializes");
-    assert_eq!(typed.version, 2);
+    let emitted: serde_json::Value = run_json(vauban().args(["--json", "get"]).arg(&p));
+    let typed: CanvasState =
+        serde_json::from_value(emitted.clone()).expect("CanvasState deserializes");
+    assert_eq!(typed.items.len(), 1);
     let reemitted = serde_json::to_value(&typed).unwrap();
-    assert_eq!(reemitted, emitted, "update json drifted from contract");
+    assert_eq!(reemitted, emitted, "get json drifted from contract");
 }
 
 #[test]
-fn list_json_roundtrips_through_contract_type() {
+fn annotate_json_roundtrips_through_contract_type() {
     let dir = tempdir().unwrap();
-    vauban(dir.path())
-        .args(["create", "--source", "graph TD; A-->B", "--title", "flow"])
-        .assert()
-        .success();
-    vauban(dir.path())
-        .args(["create", "--source", "graph TD; X-->Y"])
+    let p = canvas_path(dir.path(), "doc");
+    vauban()
+        .arg("emit")
+        .arg(&p)
+        .args([
+            "--snapshot",
+            r#"{"items":[{"kind":"node","id":"n1","label":"x"}]}"#,
+        ])
         .assert()
         .success();
 
-    let emitted: serde_json::Value = run_json(vauban(dir.path()).args(["--json", "list"]));
-    let typed: Vec<DiagramSummary> =
-        serde_json::from_value(emitted.clone()).expect("Vec<DiagramSummary> deserializes");
-    assert_eq!(typed.len(), 2);
+    let emitted: serde_json::Value = run_json(
+        vauban()
+            .args(["--json", "annotate"])
+            .arg(&p)
+            .args(["--target", "n1", "--text", "review"]),
+    );
+    let typed: AnnotationCreated =
+        serde_json::from_value(emitted.clone()).expect("AnnotationCreated deserializes");
+    assert!(!typed.id.is_empty());
     let reemitted = serde_json::to_value(&typed).unwrap();
-    assert_eq!(reemitted, emitted, "list json drifted from contract");
+    assert_eq!(reemitted, emitted, "annotate json drifted from contract");
 }
