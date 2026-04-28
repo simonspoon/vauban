@@ -16,8 +16,8 @@ readme.workspace = true
 # Monorepo path resolves the sha via the current checkout; the `=0.1.0`
 # equality bound prevents drift if the workspace picks up a later version.
 [dependencies]
-vauban-contract = { path = "../contract", version = "=0.1.0" }
-vauban-core     = { path = "../core",     version = "=0.1.0" }
+vauban-contract = { path = "../contract", version = "=0.2.0" }
+vauban-core     = { path = "../core",     version = "=0.2.0" }
 axum = "0.7"
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
