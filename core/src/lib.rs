@@ -51,7 +51,8 @@ pub fn execute(cmd: Command, principal: Principal) -> Result<Payload, Error> {
         | Command::Annotate { .. }
         | Command::ServeCanvas { .. }
         | Command::WatchCanvas { .. }
-        | Command::ApplyUserEdit { .. } => Err(Error::Internal(
+        | Command::ApplyUserEdit { .. }
+        | Command::PinItem { .. } => Err(Error::Internal(
             "canvas commands require Kernel::execute / Kernel::subscribe".into(),
         )),
     }

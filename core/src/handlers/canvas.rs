@@ -31,7 +31,7 @@ use serde_json::Value;
 use vauban_contract::canvas::{
     AnnotationAnchor, AnnotationCreated, ApplyOk, CanvasError, CanvasFile, CanvasItem,
     CanvasSnapshot, CanvasState, Conflict, EmitOutcome, ItemId, LayoutSidecar, Owner, OwnerKind,
-    OwnerMap, PatchOp, ServeStarted, Touched, UserEdit, WatchEvent, CANVAS_SCHEMA_VERSION,
+    OwnerMap, PatchOp, Pin, ServeStarted, Touched, UserEdit, WatchEvent, CANVAS_SCHEMA_VERSION,
 };
 use vauban_contract::{Error, Principal};
 
@@ -336,12 +336,70 @@ pub fn apply(
     Ok(ApplyOk { ok: true })
 }
 
+// ---------- PinItem ----------
+
+/// Handle `Command::PinItem`. Persist a user-pinned coordinate to the
+/// layout sidecar and broadcast a `PatchOp::Pin` so other watchers see
+/// the move. Item must exist in the canvas; otherwise `NotFound`.
+///
+/// Layout-only mutation — `CanvasFile.items` and `OwnerMap` are unchanged.
+pub fn pin(
+    k: &Kernel,
+    _principal: Principal,
+    path: String,
+    item_id: ItemId,
+    x: f64,
+    y: f64,
+) -> Result<ApplyOk, Error> {
+    let p = Some(path.as_str());
+
+    if !k.store.exists(p) {
+        return Err(Error::from(CanvasError::NotFound(path)));
+    }
+
+    let file = read_versioned(k, p)?;
+    let mut layout = read_or_init_layout(k, p)?;
+
+    if !file.items.iter().any(|i| i.id() == &item_id) {
+        return Err(Error::from(CanvasError::NotFound(item_id)));
+    }
+
+    let prior = layout.pins.get(&item_id).cloned();
+    let next = Pin {
+        x,
+        y,
+        edge_anchors: prior.as_ref().and_then(|p| p.edge_anchors.clone()),
+    };
+    let unchanged = matches!(&prior, Some(p) if p.x == x && p.y == y);
+    layout.pins.insert(item_id.clone(), next);
+    layout.schema_version = CANVAS_SCHEMA_VERSION;
+    k.store.write(p, &file, &layout).map_err(Error::from)?;
+
+    if !unchanged {
+        k.bus.publish(
+            &path,
+            WatchEvent::Patch {
+                ops: vec![PatchOp::Pin {
+                    id: item_id,
+                    x,
+                    y,
+                }],
+            },
+        );
+    }
+
+    Ok(ApplyOk { ok: true })
+}
+
 // ---------- WatchCanvas ----------
 
 /// Handle `Command::WatchCanvas`. Subscribe shape — returns a receiver.
 ///
 /// First event is always `WatchEvent::Snapshot` derived from the
 /// current on-disk state; subsequent events are forwarded from the bus.
+/// If the layout sidecar has persisted pins, a `WatchEvent::Patch`
+/// carrying one `PatchOp::Pin` per pinned item is emitted right after
+/// the snapshot so reconnecting watchers see prior positions.
 pub fn watch(
     k: &Kernel,
     principal: Principal,
@@ -352,11 +410,26 @@ pub fn watch(
     }
     // Snapshot first — surfaces SchemaMismatch + Io before subscribe.
     let initial = get(k, principal, Some(path.clone()))?;
+    let layout = read_layout_versioned(k, Some(&path))?;
 
     // Bridge bus → caller channel. Snapshot lands first.
     let (tx, rx) = mpsc::channel::<WatchEvent>();
     tx.send(WatchEvent::Snapshot { state: initial })
         .map_err(|e| Error::Internal(e.to_string()))?;
+
+    if !layout.pins.is_empty() {
+        let pin_ops: Vec<PatchOp> = layout
+            .pins
+            .iter()
+            .map(|(id, p)| PatchOp::Pin {
+                id: id.clone(),
+                x: p.x,
+                y: p.y,
+            })
+            .collect();
+        tx.send(WatchEvent::Patch { ops: pin_ops })
+            .map_err(|e| Error::Internal(e.to_string()))?;
+    }
 
     let bus_rx = k.bus.subscribe(path);
     thread::spawn(move || {

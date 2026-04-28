@@ -71,6 +71,13 @@ impl Kernel {
             Command::ApplyUserEdit { canvas_path, edit } => {
                 handlers::canvas::apply(self, principal, canvas_path, edit).map(Payload::ApplyOk)
             }
+            Command::PinItem {
+                canvas_path,
+                item_id,
+                x,
+                y,
+            } => handlers::canvas::pin(self, principal, canvas_path, item_id, x, y)
+                .map(Payload::ApplyOk),
             Command::WatchCanvas { .. } => Err(Error::InvalidInput(
                 "WatchCanvas is a subscribe shape; use Kernel::subscribe".into(),
             )),

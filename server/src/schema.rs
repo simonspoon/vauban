@@ -88,6 +88,15 @@ pub fn build_schema() -> Value {
                 "response_content_type": "application/json",
                 "response_shape_sample": sample_apply_ok(),
                 "description": "Maps to Command::ApplyUserEdit. Returns ApplyOk."
+            },
+            {
+                "method": "POST",
+                "path": "/api/canvas/pin",
+                "command": "PinItem",
+                "request_shape_sample": sample_pin_request(),
+                "response_content_type": "application/json",
+                "response_shape_sample": sample_apply_ok(),
+                "description": "Maps to Command::PinItem. Persists a user-pinned coordinate to the layout sidecar and broadcasts PatchOp::Pin via the bus."
             }
         ],
         "error_status_map": {
@@ -207,4 +216,13 @@ fn sample_apply_edit_request() -> Value {
 fn sample_apply_ok() -> Value {
     let a = ApplyOk { ok: true };
     serde_json::to_value(a).expect("ApplyOk serializes")
+}
+
+fn sample_pin_request() -> Value {
+    json!({
+        "canvas_path": "doc.canvas.json",
+        "item_id": "n1",
+        "x": 240.0,
+        "y": 120.0
+    })
 }

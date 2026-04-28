@@ -219,6 +219,105 @@ async fn apply_user_edit_returns_ok() {
 }
 
 #[tokio::test]
+async fn pin_item_persists_position_and_emits_pin_op() {
+    let kernel = test_kernel();
+    let path = "doc.canvas.json";
+
+    // Seed one node so the pin target exists.
+    kernel
+        .execute(
+            Command::EmitCanvas {
+                canvas_path: Some(path.into()),
+                snapshot: CanvasSnapshot {
+                    items: vec![CanvasItem::Node {
+                        id: "n1".into(),
+                        label: "x".into(),
+                        style: None,
+                    }],
+                },
+            },
+            anon(),
+        )
+        .unwrap();
+
+    // Subscribe before pinning so we observe the broadcast.
+    let rx = kernel.subscribe(path.into(), anon()).unwrap();
+
+    let addr = spawn_app(kernel.clone()).await;
+    let client = reqwest::Client::new();
+    let res = client
+        .post(format!("http://{addr}/api/canvas/pin"))
+        .json(&json!({
+            "canvas_path": path,
+            "item_id": "n1",
+            "x": 240.5,
+            "y": 120.0
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), 200);
+    let v: serde_json::Value = res.json().await.unwrap();
+    assert_eq!(v["ok"], json!(true));
+
+    // Drain: snapshot, then patch with our pin op.
+    let initial = rx.recv_timeout(Duration::from_millis(500)).unwrap();
+    assert!(matches!(initial, WatchEvent::Snapshot { .. }));
+    let next = rx.recv_timeout(Duration::from_millis(500)).unwrap();
+    match next {
+        WatchEvent::Patch { ops } => {
+            assert_eq!(ops.len(), 1, "exactly one pin op expected");
+            match &ops[0] {
+                vauban_contract::canvas::PatchOp::Pin { id, x, y } => {
+                    assert_eq!(id, "n1");
+                    assert_eq!(*x, 240.5);
+                    assert_eq!(*y, 120.0);
+                }
+                other => panic!("expected Pin op, got {other:?}"),
+            }
+        }
+        other => panic!("expected Patch, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn pin_item_missing_node_returns_404() {
+    let kernel = test_kernel();
+    let path = "doc.canvas.json";
+
+    kernel
+        .execute(
+            Command::EmitCanvas {
+                canvas_path: Some(path.into()),
+                snapshot: CanvasSnapshot {
+                    items: vec![CanvasItem::Node {
+                        id: "n1".into(),
+                        label: "x".into(),
+                        style: None,
+                    }],
+                },
+            },
+            anon(),
+        )
+        .unwrap();
+
+    let addr = spawn_app(kernel.clone()).await;
+    let client = reqwest::Client::new();
+    let res = client
+        .post(format!("http://{addr}/api/canvas/pin"))
+        .json(&json!({
+            "canvas_path": path,
+            "item_id": "missing-id",
+            "x": 0.0,
+            "y": 0.0
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), 404);
+}
+
+#[tokio::test]
 async fn watch_canvas_sse_delivers_snapshot_and_patch() {
     let kernel = test_kernel();
     let path = "doc.canvas.json";

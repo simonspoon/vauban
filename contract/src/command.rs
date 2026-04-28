@@ -130,4 +130,19 @@ pub enum Command {
     /// Errors: `CanvasError::NotFound`,
     /// `CanvasError::ValidationFailed`, `CanvasError::Io`.
     ApplyUserEdit { canvas_path: String, edit: UserEdit },
+
+    /// Pin one item to a coordinate in the layout sidecar. Used by the
+    /// viewer to persist user-dragged positions so moves survive page
+    /// reload and propagate to other watchers via `WatchEvent::Patch`
+    /// `PatchOp::Pin`.
+    ///
+    /// Shape: command. Returns `canvas::ApplyOk`.
+    ///
+    /// Errors: `CanvasError::NotFound`, `CanvasError::Io`.
+    PinItem {
+        canvas_path: String,
+        item_id: ItemId,
+        x: f64,
+        y: f64,
+    },
 }

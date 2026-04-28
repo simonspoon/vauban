@@ -39,6 +39,7 @@ impl AppState {
 ///   `POST /api/canvas/serve`            Command::ServeCanvas
 ///   `GET  /api/canvas/watch`            Command::WatchCanvas (SSE)
 ///   `POST /api/canvas/apply_user_edit`  Command::ApplyUserEdit
+///   `POST /api/canvas/pin`              Command::PinItem
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/", get(routes::index))
@@ -48,5 +49,6 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/canvas/serve", post(routes::serve_canvas))
         .route("/api/canvas/watch", get(routes::watch_canvas))
         .route("/api/canvas/apply_user_edit", post(routes::apply_user_edit))
+        .route("/api/canvas/pin", post(routes::pin_item))
         .with_state(state)
 }

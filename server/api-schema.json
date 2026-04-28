@@ -160,6 +160,22 @@
       "response_shape_sample": {
         "ok": true
       }
+    },
+    {
+      "command": "PinItem",
+      "description": "Maps to Command::PinItem. Persists a user-pinned coordinate to the layout sidecar and broadcasts PatchOp::Pin via the bus.",
+      "method": "POST",
+      "path": "/api/canvas/pin",
+      "request_shape_sample": {
+        "canvas_path": "doc.canvas.json",
+        "item_id": "n1",
+        "x": 240.0,
+        "y": 120.0
+      },
+      "response_content_type": "application/json",
+      "response_shape_sample": {
+        "ok": true
+      }
     }
   ],
   "title": "vauban-server"

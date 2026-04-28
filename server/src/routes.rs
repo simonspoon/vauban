@@ -15,6 +15,7 @@
 //!   `POST /api/canvas/serve`          Command::ServeCanvas
 //!   `GET  /api/canvas/watch`          Command::WatchCanvas (SSE)
 //!   `POST /api/canvas/apply_user_edit` Command::ApplyUserEdit
+//!   `POST /api/canvas/pin`            Command::PinItem
 
 use axum::extract::{Query, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -228,6 +229,40 @@ pub async fn apply_user_edit(
     match payload {
         Payload::ApplyOk(a) => Ok(Json(a)),
         other => Err(ApiError::from(unexpected("ApplyUserEdit", &other))),
+    }
+}
+
+// ---------- PinItem ----------
+
+#[derive(Debug, Deserialize)]
+pub struct PinItemReq {
+    pub canvas_path: String,
+    pub item_id: ItemId,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// `POST /api/canvas/pin` — `Command::PinItem` → `ApplyOk`.
+///
+/// Persists a user-pinned coordinate to the layout sidecar and broadcasts
+/// `PatchOp::Pin` via the bus so other watchers track the move.
+pub async fn pin_item(
+    State(app): State<AppState>,
+    Json(req): Json<PinItemReq>,
+) -> Result<Json<ApplyOk>, ApiError> {
+    let cmd = Command::PinItem {
+        canvas_path: req.canvas_path,
+        item_id: req.item_id,
+        x: req.x,
+        y: req.y,
+    };
+    let payload = app
+        .kernel
+        .execute(cmd, principal::anonymous())
+        .map_err(ApiError::from)?;
+    match payload {
+        Payload::ApplyOk(a) => Ok(Json(a)),
+        other => Err(ApiError::from(unexpected("PinItem", &other))),
     }
 }
 
