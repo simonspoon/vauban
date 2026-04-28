@@ -1,7 +1,9 @@
 # `vauban` CLI
 
-Create, update, and list mermaid diagrams on disk. Paired with
-`vauban-server` for live browser viewing, but usable standalone.
+Drive a vauban canvas from the command line. The CLI is the **agent
+skin** per SPEC: agents read state, emit reconciling snapshots, and
+attach annotations. `vauban-server` runs the viewer that the human
+sits in front of.
 
 ## Install
 
@@ -14,66 +16,94 @@ cargo build --release
 
 ## Storage
 
-Diagrams live in `.vauban/diagrams/` by default. Each diagram is one
-file named `<id>.mmd` with a YAML frontmatter header (id, title,
-version, timestamps) followed by the mermaid source.
+A vauban canvas is two JSON files alongside each other:
 
-Override the storage root with `--dir <path>` or the `VAUBAN_DIR`
-environment variable.
-
-## Commands
-
-### `create`
-
-Create a new diagram. Source may come from `--source`, `--file`, or
-stdin — in that priority order.
-
-```bash
-vauban create --source "flowchart LR; A-->B" --title "arch"
-vauban create --file diagram.mmd --title "arch"
-cat diagram.mmd | vauban create --title "arch"
+```
+path/to/doc.canvas.json         # semantic state (commit)
+path/to/doc.canvas.layout.json  # render state (gitignore-able)
 ```
 
-Prints the new diagram id on stdout. With `--json`, prints a
-`DiagramCreated { id, created_at }` payload.
+The CLI takes the canvas path as a positional argument on every
+non-`ping` subcommand. There is no global `--dir` and no `VAUBAN_DIR`
+— each canvas stands on its own.
 
-### `update`
+A canvas path of *omitted* selects **scratch mode** (in-memory only).
+The fs-backed store does not support scratch — pass an explicit
+`<name>.canvas.json` for any persistent canvas.
 
-Overwrite an existing diagram. Bumps `version` by one.
-
-```bash
-vauban update abc12345 --file diagram.mmd
-echo "flowchart TD; X-->Y" | vauban update abc12345
-```
-
-Prints `<id> v<n>` on stdout. With `--json`, prints a
-`DiagramUpdated { id, version, updated_at }` payload.
-
-Returns an error if the id does not exist.
-
-### `list`
-
-Enumerate every diagram as a row (id, title, version, updated_at).
-
-```bash
-vauban list
-vauban --json list   # JSON array of DiagramSummary
-```
+## Subcommands
 
 ### `ping`
 
-Health-check placeholder. Prints `pong`.
+Health-check placeholder. Prints `pong` (or `{"pong":"pong"}` with
+`--json`).
+
+```bash
+vauban ping
+```
+
+### `get`
+
+Read full canvas state — items, ownership, user-touched fields.
+
+```bash
+vauban get path/to/doc.canvas.json
+vauban --json get path/to/doc.canvas.json | jq '.items | length'
+```
+
+Plain output prints a one-line summary plus an item-kind / item-id
+table. `--json` emits the inner `CanvasState` payload.
+
+### `emit`
+
+Reconcile agent-owned items with a `CanvasSnapshot`. Source resolution
+order: `--snapshot <JSON>` > `--file <PATH>` > stdin.
+
+```bash
+vauban emit path/to/doc.canvas.json \
+    --snapshot '{"items":[{"kind":"node","id":"n1","label":"design"}]}'
+
+vauban emit path/to/doc.canvas.json --file snapshot.json
+cat snapshot.json | vauban emit path/to/doc.canvas.json
+```
+
+Reconciliation rules (handler-side):
+
+- agent-owned items missing from the snapshot → deleted
+- user-owned items → never touched
+- fields the user has touched on agent-owned items → sticky; the
+  agent's intended value is reported as a `Conflict`
+
+Plain output prints `applied / conflicts / deleted` counts plus a
+per-item listing. `--json` emits the inner `EmitOutcome` payload.
+
+### `annotate`
+
+Attach a single annotation to an existing item. Sugar over `emit` for
+a one-line agent comment that should not perturb the rest of the
+canvas.
+
+```bash
+vauban annotate path/to/doc.canvas.json --target n1 --text "open question"
+
+# optional anchor JSON
+vauban annotate path/to/doc.canvas.json --target n1 --text "see ADR-12" \
+    --anchor '{"position":"top_right"}'
+```
+
+Plain output prints the new annotation id. `--json` emits
+`AnnotationCreated { id }`.
+
+The `--target` id must already exist on the canvas, otherwise the
+command fails with `CanvasError::TargetNotFound`.
 
 ## Global flags
 
-| Flag                   | Effect                                                   |
-|------------------------|----------------------------------------------------------|
-| `--dir <PATH>`         | Storage root. Default `.vauban/diagrams`.                |
-| `--json`               | Emit contract-shaped JSON to stdout; errors still go to stderr as text. |
-| `-h, --help`           | Print help.                                              |
-| `-V, --version`        | Print version.                                           |
-
-`VAUBAN_DIR` has the same effect as `--dir`.
+| Flag           | Effect                                                         |
+|----------------|----------------------------------------------------------------|
+| `--json`       | Emit contract-shape JSON on stdout; errors stay on stderr.     |
+| `-h, --help`   | Print help.                                                    |
+| `-V, --version`| Print version.                                                 |
 
 ## Exit codes
 
@@ -86,13 +116,10 @@ Health-check placeholder. Prints `pong`.
 
 With `--json`, the CLI writes the **inner** contract payload, not the
 `Payload` wrapper. This keeps stdout on stable contract shapes that
-downstream tools can parse directly. Errors are never JSON — they are
-written to stderr as human-readable text, so piping stdout into `jq`
-is safe.
-
-Examples:
+downstream tools can parse directly. Errors are never JSON — they go
+to stderr as human-readable text, so piping stdout into `jq` is safe.
 
 ```bash
-vauban --json create --source "flowchart TD; A-->B" | jq .id
-vauban --json list | jq '.[] | select(.version > 1)'
+vauban --json get doc.canvas.json | jq '.owner_map | keys'
+vauban --json emit doc.canvas.json --file snap.json | jq .conflicts
 ```

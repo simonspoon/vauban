@@ -1,7 +1,8 @@
 # `vauban-server`
 
-Live mermaid diagram viewer. Renders whatever is in the storage root,
-pushes updates over Server-Sent Events as soon as the cli writes.
+Live tldraw-based canvas viewer for vauban. Renders a `<name>.canvas.json`
+file in a browser, pushes changes over Server-Sent Events, and accepts
+user edits (drag, label change) back over POST.
 
 ## Install
 
@@ -26,63 +27,86 @@ assumes a trusted local environment.
 If the port is already in use, the server prints
 `error: port <n> in use` to stderr and exits with code 1.
 
+Open the viewer with the canvas path as a query string:
+
+```
+http://127.0.0.1:8080/?path=path/to/doc.canvas.json
+```
+
 ## Flags
 
-| Flag           | Default             | Effect                                       |
-|----------------|---------------------|----------------------------------------------|
-| `--dir <PATH>` | `.vauban/diagrams`  | Storage root. Must match the cli's `--dir`.  |
-| `--port <N>`   | `8080`              | TCP port to bind.                            |
-| `--host <IP>`  | `127.0.0.1`         | Bind address.                                |
+| Flag           | Default       | Effect                                       |
+|----------------|---------------|----------------------------------------------|
+| `--port <N>`   | `8080`        | TCP port to bind.                            |
+| `--host <IP>`  | `127.0.0.1`   | Bind address.                                |
 
-`VAUBAN_DIR` has the same effect as `--dir` — set it once and both
-binaries agree automatically.
+There is no `--dir` or `VAUBAN_DIR` — each request names the canvas
+path explicitly.
 
 ## Routes
 
-| Route           | Purpose                                                           |
-|-----------------|-------------------------------------------------------------------|
-| `GET /`         | Dark-mode viewer. mermaid.js renders diagrams in the browser.     |
-| `GET /api/diagrams` | JSON array of `DiagramSummary` — `{ id, title, version, updated_at }`. |
-| `GET /events`   | Server-Sent Events stream of `DiagramEvent`.                      |
+| Route                              | Method | Purpose                                                              |
+|------------------------------------|--------|----------------------------------------------------------------------|
+| `/`                                | GET    | Static dark-mode tldraw viewer.                                      |
+| `/api/canvas?path=<P>`             | GET    | `Command::GetCanvas` → `CanvasState`.                                |
+| `/api/canvas/emit`                 | POST   | `Command::EmitCanvas` → `EmitOutcome`. Body: `{canvas_path?, snapshot}`. |
+| `/api/canvas/annotate`             | POST   | `Command::Annotate` → `AnnotationCreated`. Body: `{canvas_path?, target_id, text, anchor?}`. |
+| `/api/canvas/serve`                | POST   | `Command::ServeCanvas` → `ServeStarted`. Body: `{canvas_path?, port?}`. |
+| `/api/canvas/watch?path=<P>`       | GET    | `Command::WatchCanvas` → SSE stream of `WatchEvent`.                 |
+| `/api/canvas/apply_user_edit`      | POST   | `Command::ApplyUserEdit` → `ApplyOk`. Body: `{canvas_path, edit}`.   |
+| `/api/canvas/pin`                  | POST   | `Command::PinItem` → `ApplyOk`. Body: `{canvas_path, item_id, x, y}`. |
+
+The committed `server/api-schema.json` is the canonical wire shape;
+regenerate it with the `gen-schema` binary after a contract change
+(see `docs/dev/testing.md`).
 
 ### SSE contract
 
-Each SSE `message` event carries a JSON `DiagramEvent` as its data
-field. Two event variants exist (`Created`, `Updated`), and both
-include the full mermaid `source` plus the current `version`, so a
-client connecting mid-session can render immediately without a
-separate fetch:
+`GET /api/canvas/watch?path=<P>` returns a stream of JSON `WatchEvent`
+values. The first event is always `WatchEvent::Snapshot` carrying the
+full `CanvasState`; subsequent events are `WatchEvent::Patch` deltas.
 
 ```
 event: message
-data: {"event":"updated","id":"abc12345","source":"flowchart TD; A-->B","title":"arch","version":2,"at":1700000000000}
+data: {"kind":"snapshot","state":{"items":[…],"owner_map":{…},"touched":{…}}}
+
+event: message
+data: {"kind":"patch","ops":[{"op":"pin","id":"n1","x":120,"y":80}]}
 ```
 
-A keep-alive ping is sent every 15s so reverse proxies do not drop
-the connection.
+`PatchOp` variants: `upsert` (item added or changed), `delete`,
+`pin` (layout move), `touch` (field flagged user-touched). A keep-alive
+ping is sent on the SSE channel so reverse proxies do not drop the
+connection.
 
 ## Usage pattern
 
 1. Start the server: `vauban-server`.
-2. Open `http://127.0.0.1:8080/` in a browser.
-3. In another terminal, drive the cli:
+2. In another terminal, prepare or seed a canvas:
 
    ```bash
-   vauban create --source "flowchart LR; A-->B" --title "demo"
-   # copy the id from stdout
-   vauban update <id> --source "flowchart LR; A-->B-->C"
+   vauban emit doc.canvas.json --snapshot \
+       '{"items":[{"kind":"node","id":"n1","label":"design"},
+                   {"kind":"node","id":"n2","label":"ship"},
+                   {"kind":"edge","id":"e1","from":"n1","to":"n2"}]}'
    ```
 
-The browser re-renders on each create/update without a reload.
+3. Open `http://127.0.0.1:8080/?path=doc.canvas.json` in a browser.
+4. Drag nodes, edit labels — the viewer round-trips through
+   `apply_user_edit` and `pin`. Every connected viewer sees the
+   change via SSE.
+5. From the agent side, run another `vauban emit` to update items;
+   the viewer re-renders without a reload.
 
 ## Troubleshooting
 
-- **Viewer stays blank after an update.** The server's fs-watcher may
-  have failed to attach (common on network filesystems or very
-  restricted sandboxes). The server logs fall back to in-process
-  events in that case, so a cli write in a separate process will not
-  be seen. Run the cli in the same process environment or use a local
-  filesystem.
+- **Viewer stays blank.** Confirm `?path=` matches the canvas file the
+  agent is writing. Also check the file actually exists — the server
+  reports `CanvasError::NotFound` as a 404.
 - **`port in use` on start.** Another `vauban-server` is already
   running, or another process is on the port. Pick a different
   `--port`.
+- **Edits do not persist after reload.** Layout-only state (drag
+  positions) lives in `<name>.canvas.layout.json`. If that sidecar is
+  missing or unwritable the viewer can still render but pins drop on
+  reload.

@@ -15,7 +15,7 @@ current task.
 | Topic                                        | File                 | When to read                                          |
 |----------------------------------------------|----------------------|-------------------------------------------------------|
 | Orokin layers, crate graph, port/adapter map | `dev/architecture.md` | Orienting before any non-trivial change.             |
-| `Command` enum, diagram types, serde shape   | `dev/contract.md`    | Adding a command, changing a payload, or wiring a new skin. |
+| `Command` enum, canvas types, serde shape    | `dev/contract.md`    | Adding a command, changing a payload, or wiring a new skin. |
 | `Kernel`, handlers, ports, adapters, file format | `dev/core.md`    | Touching business logic or a side effect.             |
 | Test layout and how to run                   | `dev/testing.md`     | Adding or debugging tests.                            |
 

@@ -4,13 +4,17 @@
 [![Release](https://img.shields.io/github/v/release/simonspoon/vauban?display_name=tag&sort=semver)](https://github.com/simonspoon/vauban/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Create, edit, transform, and visualize [mermaid](https://mermaid.js.org/)
-diagrams from the CLI with a live dark-mode web viewer.
+Vauban is a bidirectional thinking canvas for agent ↔ user
+co-deliberation. An agent emits typed shapes (nodes, edges, groups,
+labels, annotations) through the `vauban` CLI; a human watches them
+appear, drags them around, edits labels, and the server pushes those
+edits back over Server-Sent Events. The canvas file on disk is the
+source of truth.
 
-Agents write diagrams through the `vauban` CLI; humans watch them
-render live in a browser served by `vauban-server` over Server-Sent
-Events. Backed by the filesystem — diagrams are plain `.mmd` files
-with YAML frontmatter, so they diff and commit cleanly.
+Each canvas is two files in your repo:
+
+- `<name>.canvas.json` — semantic state (commit it)
+- `<name>.canvas.layout.json` — render state (gitignore-able)
 
 ## Install
 
@@ -42,37 +46,34 @@ cargo build --release --workspace
 ### CLI — `vauban`
 
 ```bash
-# create a diagram (source can come from --source, --file, or stdin)
-vauban create --title "arch" --source "flowchart LR; A-->B"
-cat diagram.mmd | vauban create --title "arch"
+# read full canvas state (items + ownership + user-touched flags)
+vauban get path/to/doc.canvas.json
 
-# update an existing diagram (bumps version)
-vauban update <id> --file diagram.mmd
+# emit (reconcile) agent-owned items from a CanvasSnapshot
+vauban emit path/to/doc.canvas.json --snapshot \
+    '{"items":[{"kind":"node","id":"n1","label":"design"}]}'
 
-# list all diagrams
-vauban list
+# read snapshot from file or stdin
+vauban emit path/to/doc.canvas.json --file snapshot.json
+cat snapshot.json | vauban emit path/to/doc.canvas.json
 
-# contract-shape json output
-vauban --json list
+# attach an annotation to an existing item
+vauban annotate path/to/doc.canvas.json --target n1 --text "open question"
 ```
 
-Storage root: `.vauban/diagrams/` (override via `--dir` or
-`VAUBAN_DIR`). Each diagram is stored as `<id>.mmd` with a YAML
-frontmatter header so it survives git history cleanly.
+`--json` (global flag) emits the contract-shape result on stdout for
+piping into `jq`. Errors always go to stderr as text.
 
 ### Server — `vauban-server`
 
 ```bash
 vauban-server --port 8080          # default host 127.0.0.1
-open http://127.0.0.1:8080/        # dark-mode viewer (mermaid.js)
-curl http://127.0.0.1:8080/api/diagrams
-curl -N http://127.0.0.1:8080/events   # SSE feed of DiagramEvent
+open "http://127.0.0.1:8080/?path=path/to/doc.canvas.json"
 ```
 
-The server watches `VAUBAN_DIR` via a filesystem watcher and pushes
-live updates over SSE when the CLI writes. Cross-process delivery
-requires a working platform watcher; falls back to in-process-only
-if attach fails.
+The viewer is a tldraw canvas wired to the server. It connects to
+`/api/canvas/watch` over SSE for live updates and posts user edits
+back to `/api/canvas/apply_user_edit` and `/api/canvas/pin`.
 
 ## Documentation
 
@@ -89,9 +90,9 @@ Four crates in one Cargo workspace:
 
 ```
 contract  — shared command/event/error types (no runtime deps)
-core      — handlers, ports, filesystem adapters
+core      — handlers, ports, in-memory + filesystem adapters
 cli       — `vauban` binary (clap skin over core)
-server    — `vauban-server` binary (axum skin + SSE + static viewer)
+server    — `vauban-server` binary (axum skin + SSE + tldraw viewer)
 ```
 
 See `docs/dev/architecture.md` for the full port/adapter layout.
